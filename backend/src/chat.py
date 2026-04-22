@@ -6,7 +6,7 @@ from qa_chain import QAChain
 import json
 from image_viewer import ImageViewer
 import os
-from gemini_direct import generate_image_title_dscrpt
+from groq_direct import generate_image_title_dscrpt
 from collections import defaultdict
 from process_files import process_files,process_files_api
 import database 

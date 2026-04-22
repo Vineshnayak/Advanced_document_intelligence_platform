@@ -15,7 +15,7 @@ import util
 from logging_Setup import get_logger
 import config as cfg    
 from errorHandlers.fileManageErrorHandlers import FileSizeError, FileTypeError, FileAlreadyExistsError
-from gemini_direct import generate_image_title_dscrpt
+from groq_direct import generate_image_title_dscrpt
 
 logger=get_logger(__name__)
 

@@ -36,7 +36,7 @@ services:
       - DB_PASSWORD=${DB_PASSWORD}
       - DB_NAME=pdf_qa
       - ADMIN_PASSWORD=${ADMIN_PASSWORD}
-      - GEMINI_API_KEY=${GEMINI_API_KEY}
+      - GROQ_API_KEY=${GROQ_API_KEY}
       - FRONTEND_ORIGINS=http://localhost
       - BASE_URL=http://backend:5000/
       - FLASK_ENV=development  # Enables debug mode in Flask

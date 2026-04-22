@@ -1,10 +1,11 @@
 import io
 from langchain.chains import RetrievalQA
-from langchain_google_genai import GoogleGenerativeAI
+from langchain_groq import ChatGroq
 from tenacity import retry, wait_exponential_jitter, stop_after_attempt
 import time
 from PIL import Image
 import os
+import base64
 from dotenv import load_dotenv
 load_dotenv()
 import config as cfg
@@ -14,12 +15,12 @@ upoad_dir=cfg.UPLOAD_DIR
 
 class QAChain:
     def __init__(self):
-        self.llm = GoogleGenerativeAI(
-            model="gemini-2.0-flash",  
+        self.llm = ChatGroq(
+            model="llama3-8b-8192",  
             temperature=0,
             max_retries=5,  # Explicit retries
             request_timeout=30, # Timeout in seconds
-            api_key=os.environ.get("GEMINI_API_KEY")
+            api_key=os.environ.get("GROQ_API_KEY")
         )
         self.model = self.llm
         self.last_call_time = 0
@@ -33,7 +34,8 @@ class QAChain:
         if elapsed < 1.2:  # 50 RPM limit (1.2s between calls)
             time.sleep(1.2 - elapsed)
 
-        return self.llm.invoke(messages)
+        res = self.llm.invoke(messages)
+        return res.content if hasattr(res, 'content') else str(res)
 
     def generate_answer(self, context_list, question):
         # Extract image paths from context
@@ -196,7 +198,7 @@ class QAChain:
 
             text_context.append("\n".join(entry))
 
-        # Convert images to Gemini-compatible format
+        # Convert images to base64
         image_parts = []
         valid_image_paths = []
         for path in image_paths:
@@ -204,9 +206,12 @@ class QAChain:
                 img = Image.open(path)
                 img_byte_arr = io.BytesIO()
                 img.convert("RGB").save(img_byte_arr, format='JPEG')
+                base64_img = base64.b64encode(img_byte_arr.getvalue()).decode('utf-8')
                 image_parts.append({
-                    "mime_type": "image/jpeg",
-                    "data": img_byte_arr.getvalue()
+                    "type": "image_url",
+                    "image_url": {
+                        "url": f"data:image/jpeg;base64,{base64_img}"
+                    }
                 })
                 valid_image_paths.append(path)
             except Exception as e:
@@ -227,24 +232,25 @@ class QAChain:
         """
 
         # Build proper message format
-        message = {
-            "role": "user",
-            "content": [
-                {"text": prompt},
-                *[
-                    {
-                        "inline_data": {
-                            "mime_type": part["mime_type"],
-                            "data": part["data"]
-                        }
-                    } for part in image_parts
+        message = [
+            (
+                "user",
+                [
+                    {"type": "text", "text": prompt},
+                    *image_parts
                 ]
-            ]
-        }
+            )
+        ]
 
         try:
-            # Pass formatted message to Gemini
-            answer = self._safe_llm_call([message])
+            # Temporary vision model for image processing
+            vision_llm = ChatGroq(
+                model="llama-3.2-11b-vision-preview",
+                temperature=0,
+                api_key=os.environ.get("GROQ_API_KEY")
+            )
+            response = vision_llm.invoke(message)
+            answer = response.content if hasattr(response, "content") else str(response)
 
             # Post-processing
             final_image_refs = [
@@ -275,7 +281,8 @@ class QAChain:
         """
         try:
             response = self.llm.invoke(prompt)
-            return float(response.strip()) if response.strip().isdigit() else 0.0
+            res_val = response.content if hasattr(response, 'content') else str(response)
+            return float(res_val.strip()) if res_val.strip().isdigit() else 0.0
         except Exception as e:
             print(f"LLM Error: {str(e)}")
             return 0.0  # Fallback to assuming irrelevant

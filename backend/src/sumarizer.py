@@ -1,7 +1,7 @@
 import json
 import uuid
 from dotenv import load_dotenv
-import google.generativeai as genai
+from langchain_groq import ChatGroq
 from sentence_transformers import SentenceTransformer
 import os
 from embedding_model import MultiModalEmbedder
@@ -13,8 +13,7 @@ load_dotenv()
 class Summarizer:
     def __init__(self):
         self.embedder = MultiModalEmbedder()
-        genai.configure(api_key=os.getenv("GOOGLE_API_KEY"))
-        self.gemini_model = genai.GenerativeModel("gemini-2.0-flash")
+        self.groq_model = ChatGroq(model="llama3-8b-8192", temperature=0, api_key=os.getenv("GROQ_API_KEY"))
 
     def generate_summary(self, text, chunk_size=500000):
         chunks = [text[i:i+chunk_size]
@@ -22,12 +21,12 @@ class Summarizer:
         summaries = []
         i=0
         for chunk in chunks:
-            response = self.gemini_model.generate_content(
+            response = self.groq_model.invoke(
                 f"Summarize this content briefly:\n{chunk}")
             print("this is round",i)
             i+=1
             
-            summaries.append(response.text)
+            summaries.append(response.content)
         return "\n".join(summaries)
 
     def generate_embeddings(self, text):
